@@ -1,19 +1,31 @@
 <script setup>
-const props = defineProps({
-  book: Object,
-  rating: Number,
-})
+import { user } from '@/services/session'
+
+defineProps({ book: { type: Object, required: true } })
 </script>
+
 <template>
-  <RouterLink class="book" :to="{ name: 'book-detail', params: { id: book.id } }">
+  <article class="book">
     <div class="cover">
-      <img :src="book.coverImage" :alt="book.title" />
+      <img :src="book.coverImage" :alt="book.title" loading="lazy" />
     </div>
-    <p class="title">{{ book.title }}</p>
+    <p class="title">
+      <RouterLink v-if="user" :to="{ name: 'book-detail', params: { id: book.id } }">{{
+        book.title
+      }}</RouterLink>
+      <span v-else>{{ book.title }}</span>
+    </p>
     <p class="author">{{ book.writerName }} {{ book.writerSurname }}</p>
-    <p class="rating">★ {{ rating }}</p>
-  </RouterLink>
+    <p>
+      Ajouté par
+      <RouterLink v-if="user" :to="{ name: 'member', params: { id: book.postedBy.id } }">{{
+        book.postedBy.pseudo
+      }}</RouterLink>
+      <span v-else>{{ book.postedBy.pseudo }}</span>
+    </p>
+  </article>
 </template>
+
 <style>
 .cover {
   aspect-ratio: 5/7;

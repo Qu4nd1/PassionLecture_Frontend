@@ -1,20 +1,10 @@
-import axios from 'axios'
+import { api } from './http'
 
-const apiClient = axios.create({
-  // baseURL: 'https://my-json-server.typicode.com/GregLeBarbar/passion-lecture-json-server/',
-  baseURL: 'http://localhost:3000',
-  headers: {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  },
-})
+export function saveRating(id, rating) {
+  return api.put('/books/' + id + '/rating', { rating }, { requiresSession: true })
+}
 
-export function getRatings() {
-  return apiClient.get('/ratings')
-}
-export function getRatingsFromBook(bookId) {
-  return apiClient.get('/ratings', { params: { bookId } })
-}
-export function addRating(rating) {
-  return apiClient.post('/ratings', rating)
+export async function addComment(id, body) {
+  const { data } = await api.post('/books/' + id + '/comments', { body }, { requiresSession: true })
+  return data.data
 }

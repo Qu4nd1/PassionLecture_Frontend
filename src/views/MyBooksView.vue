@@ -1,48 +1,45 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { deleteMyBook, getMyBooks } from '@/services/BookService'
-import MyBooksPreview from '@/components/MyBookPreview.vue'
+import { computed, onMounted, ref } from 'vue'
+import { listBooks } from '@/services/CatalogueService'
+import { apiError } from '@/services/http'
+import { canManageBook, user } from '@/services/session'
 
-const myBooks = ref([])
-const router = useRouter()
+const books = ref([])
+const loading = ref(true)
+const error = ref('')
+const managedBooks = computed(() => books.value.filter(canManageBook))
 
-function goToUpdate(id) {
-  router.push({ name: 'update-book', params: { id: id } })
-}
-
-async function handleDelete(book) {
-  try {
-    await deleteMyBook(book.id)
-    myBooks.value = myBooks.value.filter((b) => b.id !== book.id) // update the UI
-    console.log(`The book named "${book.title}" was deleted successfully!`)
-  } catch (err) {
-    console.error('Failed to delete the book:', err)
-  }
-}
 onMounted(async () => {
   try {
-    const response = await getMyBooks()
-    myBooks.value = response.data
-  } catch (err) {
-    console.error('Failed to load books:', err)
+    books.value = await listBooks()
+  } catch (failure) {
+    error.value = apiError(failure, 'Impossible de charger les ouvrages.')
+  } finally {
+    loading.value = false
   }
 })
 </script>
+
 <template>
   <main class="page">
     <div class="mybooks-header">
-      <div>
-        <h1 class="page-title">Mes livres</h1>
-        <p>{{ myBooks.length }} ouvrage(s) ajouté(s)</p>
-      </div>
-      <button class="btn-rust">
-        <RouterLink :to="{ name: 'add-book' }">+ Ajouter un livre</RouterLink>
-      </button>
+      <h1 class="page-title">{{ user?.role === 'admin' ? 'Gérer les livres' : 'Mes livres' }}</h1>
+      <RouterLink class="btn-rust" :to="{ name: 'add-book' }">Ajouter un livre</RouterLink>
     </div>
-    <MyBooksPreview :my-books="myBooks" @handle-delete="handleDelete" @handle-update="goToUpdate" />
+    <p v-if="loading" role="status">Chargement des ouvrages…</p>
+    <p v-else-if="error" role="alert">{{ error }}</p>
+    <p v-else-if="managedBooks.length === 0">Aucun ouvrage à afficher.</p>
+    <ul v-else>
+      <li v-for="book in managedBooks" :key="book.id">
+        <RouterLink :to="{ name: 'book-detail', params: { id: book.id } }">{{
+          book.title
+        }}</RouterLink>
+        — {{ book.writerName }} {{ book.writerSurname }}
+      </li>
+    </ul>
   </main>
 </template>
+
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=Source+Sans+3:wght@300;400;500;600&display=swap');
 

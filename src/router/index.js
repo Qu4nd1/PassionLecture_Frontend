@@ -5,55 +5,41 @@ import AddBooksView from '@/views/AddBooksView.vue'
 import LogInView from '@/views/LogInView.vue'
 import MyBooksView from '@/views/MyBooksView.vue'
 import UpdateBookView from '@/views/UpdateBookView.vue'
-import SignInView from '@/views/SignInView.vue'
-import BookDetailView from '../views/BookDetailView.vue'
+import BookDetailView from '@/views/BookDetailView.vue'
+import MemberView from '@/views/MemberView.vue'
+import { restoreSession, user } from '@/services/session'
 
+const requiresAuth = { requiresAuth: true }
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
+    { path: '/', name: 'home', component: HomeView },
+    { path: '/books', name: 'books', component: BooksCatalogueView },
     {
-      path: '/',
-      name: 'home',
-      component: HomeView,
-    },
-    {
-      path: '/books',
-      name: 'books',
-      component: BooksCatalogueView,
-    },
-    {
-      path: '/books/:id',
+      path: '/books/:id(\\d+)',
       name: 'book-detail',
-      //component: () => import('../views/BookDetailView.vue'),
-      // props: true, // Permet de recevoir l'id directement comme une prop
       component: BookDetailView,
+      meta: requiresAuth,
     },
+    { path: '/members/:id(\\d+)', name: 'member', component: MemberView, meta: requiresAuth },
+    { path: '/myBooks/add', name: 'add-book', component: AddBooksView, meta: requiresAuth },
+    { path: '/login', name: 'login', component: LogInView },
+    { path: '/login/signIn', name: 'sign-in', component: LogInView, props: { signingUp: true } },
+    { path: '/myBooks', name: 'myBooks', component: MyBooksView, meta: requiresAuth },
     {
-      path: '/myBooks/add',
-      name: 'add-book',
-      component: AddBooksView,
-    },
-    {
-      path: '/login',
-      name: 'login',
-      component: LogInView,
-    },
-    {
-      path: '/login/signIn',
-      name: 'sign-in',
-      component: SignInView,
-    },
-    {
-      path: '/myBooks',
-      name: 'myBooks',
-      component: MyBooksView,
-    },
-    {
-      path: '/myBooks/update/:id',
+      path: '/myBooks/update/:id(\\d+)',
       name: 'update-book',
-      component: () => import('../views/UpdateBookView.vue'),
+      component: UpdateBookView,
+      meta: requiresAuth,
     },
   ],
+})
+
+router.beforeEach(async (to) => {
+  await restoreSession()
+  if (to.meta.requiresAuth && !user.value) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
 })
 
 export default router

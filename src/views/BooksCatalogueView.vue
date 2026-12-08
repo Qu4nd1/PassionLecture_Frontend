@@ -1,97 +1,76 @@
 <script setup>
-import { getBooks } from '@/services/BookService'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import BookCatalogueGenrePrevew from '@/components/BookCatalogueGenrePrevew.vue'
-import { getGenres } from '@/services/GenreService'
+import { listBooks, listGenres } from '@/services/CatalogueService'
 
 const books = ref([])
-onMounted(async () => {
-  try {
-    const response = await getBooks()
-    books.value = response.data
-  } finally {
-    console.log('Request completed : Books loaded')
-  }
-})
-
 const genres = ref([])
-onMounted(async () => {
-  try {
-    const response = await getGenres()
-    genres.value = response.data
-  } finally {
-    console.log('Request completed : Genres loaded')
-    createGenre()
-  }
-})
-const genresUpdated = ref([])
-const genresForFilter = ref([])
-const activeGenre = ref('Tout')
-function createGenre() {
-  let count = 0
-  genresUpdated.value.push({
-    id: count,
-    name: 'Tout',
-    active: true,
-  })
-  for (let item of genres.value) {
-    count++
-    genresUpdated.value.push({
-      id: count,
-      name: item,
-      active: false,
-    })
-  }
-  genresForFilter.value = genresUpdated.value.slice(1, genresUpdated.value.length)
-}
-function updateActiveGenre(id) {
-  for (let item of genresUpdated.value) {
-    if (item.active) {
-      item.active = false
-    }
-  }
-  genresUpdated.value[id].active = true
-  activeGenre.value = genresUpdated.value[id].name
+const search = ref('')
+const genreId = ref('')
+const loading = ref(false)
+const error = ref('')
 
-  console.log('check done')
-}
-function filterBooks(genre) {
-  let filteredBooks = []
-  for (let book of books.value) {
-    if (book.categorie === genre) {
-      filteredBooks.push(book)
-    }
+const sections = computed(() =>
+  genres.value
+    .map((genre) => ({
+      ...genre,
+      books: books.value.filter((book) => book.genre.id === genre.id),
+    }))
+    .filter((genre) => genre.books.length > 0),
+)
+
+async function loadCatalogue() {
+  loading.value = true
+  error.value = ''
+  try {
+    const [categories, results] = await Promise.all([
+      listGenres(),
+      listBooks({ search: search.value.trim() || undefined, genreId: genreId.value || undefined }),
+    ])
+    genres.value = categories
+    books.value = results
+  } catch {
+    error.value = 'Impossible de charger le catalogue.'
+  } finally {
+    loading.value = false
   }
-  return filteredBooks
 }
+
+onMounted(loadCatalogue)
 </script>
 
 <template>
   <main class="page">
     <header class="catalog-header">
       <h1>Catalogue</h1>
-      <p>{{ books.length }} ouvrages — {{ genres.length }} genres</p>
     </header>
-    <div class="filters">
-      <div v-for="(item, index) in genresUpdated">
-        <button v-if="item.active" class="active" @click="updateActiveGenre(index)">
-          {{ item.name }}
-        </button>
-        <button v-else @click="updateActiveGenre(index)">{{ item.name }}</button>
-      </div>
-    </div>
-    <div v-if="activeGenre === 'Tout'">
-      <BookCatalogueGenrePrevew
-        v-for="genre in genresForFilter"
-        :books="filterBooks(genre.name)"
-        :genre="genre.name"
-      />
-    </div>
-    <div v-else>
-      <BookCatalogueGenrePrevew :books="filterBooks(activeGenre)" :genre="activeGenre" />
-    </div>
+    <form class="filters" @submit.prevent="loadCatalogue">
+      <label>
+        Titre ou auteur
+        <input v-model="search" class="field-input" type="search" maxlength="120" />
+      </label>
+      <label>
+        Catégorie
+        <select v-model="genreId" class="field-select">
+          <option value="">Toutes les catégories</option>
+          <option v-for="genre in genres" :key="genre.id" :value="genre.id">{{ genre.name }}</option>
+        </select>
+      </label>
+      <button class="btn-primary" :disabled="loading">Rechercher</button>
+    </form>
+    <p v-if="loading" role="status">Chargement du catalogue…</p>
+    <p v-else-if="error" role="alert">{{ error }}</p>
+    <p v-else-if="sections.length === 0">Aucun ouvrage trouvé.</p>
+    <BookCatalogueGenrePrevew
+      v-for="section in sections"
+      v-else
+      :key="section.id"
+      :books="section.books"
+      :genre="section.name"
+    />
   </main>
 </template>
+
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=Source+Sans+3:wght@300;400;500;600&display=swap');
 

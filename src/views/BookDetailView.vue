@@ -1,110 +1,212 @@
 <script setup>
-import { getBook } from '@/services/BookService'
-import { getRatings } from '@/services/RatingService'
-import CommentList from '@/components/CommentList.vue'
-import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { deleteBook, getBook } from '@/services/BookService'
+import { addComment, saveRating } from '@/services/RatingService'
+import { canManageBook } from '@/services/session'
+import { apiError } from '@/services/http'
 
-const route = useRoute()
-const book = ref({})
-const ratings = ref([])
-const error = ref(false)
+const id = useRoute().params.id
+const router = useRouter()
+const book = ref(null)
+const loading = ref(true)
+const error = ref('')
+const notice = ref('')
+const rating = ref('')
+const comment = ref('')
+const pending = ref(false)
+const confirmingDelete = ref(false)
+const dateFormat = new Intl.DateTimeFormat('fr-CH', { dateStyle: 'medium', timeStyle: 'short' })
+const numberFormat = new Intl.NumberFormat('fr-CH', { maximumFractionDigits: 1 })
+
+async function loadBook() {
+  book.value = await getBook(id)
+  rating.value = book.value.myRating ?? ''
+}
+
 onMounted(async () => {
   try {
-    console.log(route.params.id)
-    const response = await getBook(route.params.id)
-    book.value = response.data
-  } catch (e) {
-    console.error('Book not found', e)
-    error.value = true
+    await loadBook()
+  } catch (failure) {
+    error.value = apiError(failure, 'Impossible de charger le livre.')
+  } finally {
+    loading.value = false
   }
 })
-onMounted(async () => {
+
+async function submitRating() {
+  pending.value = true
+  error.value = ''
+  notice.value = ''
   try {
-    const response = await getRatings()
-    ratings.value = response.data
-  } catch (e) {
-    console.error('Ratings not found', e)
-    error.value = true
+    await saveRating(id, rating.value)
+    notice.value = 'Note enregistrée.'
+    await loadBook()
+  } catch (failure) {
+    error.value = apiError(
+      failure,
+      notice.value ? 'Impossible d’actualiser la moyenne.' : 'Impossible d’enregistrer la note.',
+    )
+  } finally {
+    pending.value = false
   }
-})
+}
+
+async function submitComment() {
+  pending.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    book.value.comments.unshift(await addComment(id, comment.value))
+    comment.value = ''
+    notice.value = 'Commentaire publié.'
+  } catch (failure) {
+    error.value = apiError(failure, 'Impossible de publier le commentaire.')
+  } finally {
+    pending.value = false
+  }
+}
+
+async function removeBook() {
+  pending.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    await deleteBook(id)
+    await router.replace({ name: 'myBooks' })
+  } catch (failure) {
+    error.value = apiError(failure, 'Impossible de supprimer cet ouvrage.')
+  } finally {
+    pending.value = false
+  }
+}
 </script>
 
 <template>
   <main class="page">
-    <RouterLink :to="{ name: 'books' }">← Retour</RouterLink>
-    <div class="detail-layout">
-      <div>
-        <div class="cover">
-          <img :src="book.coverImage" :alt="book.title" />
+    <RouterLink class="back" :to="{ name: 'books' }">← Retour au catalogue</RouterLink>
+    <p v-if="loading" role="status">Chargement du livre…</p>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="notice" role="status">{{ notice }}</p>
+    <template v-if="book">
+      <div class="detail-layout">
+        <div>
+          <div class="cover"><img :src="book.coverImage" :alt="book.title" /></div>
+          <p>
+            <a class="btn-outline" :href="book.extract" target="_blank" rel="noopener"
+              >Lire un extrait PDF</a
+            >
+          </p>
         </div>
-        <a
-          class="btn-outline"
-          style="width: 100%; justify-content: center; margin-top: 1rem"
-          :href="book.extract"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Lire un extrait
-        </a>
+        <div>
+          <span class="genre-pill">{{ book.genre.name }}</span>
+          <h1 class="detail-title">{{ book.title }}</h1>
+          <p class="author">{{ book.writerName }} {{ book.writerSurname }}</p>
+          <p>
+            Ajouté par
+            <RouterLink :to="{ name: 'member', params: { id: book.postedBy.id } }">{{
+              book.postedBy.pseudo
+            }}</RouterLink>
+          </p>
+          <p class="description">{{ book.summary }}</p>
+          <dl class="meta">
+            <div>
+              <dt>Année de parution</dt>
+              <dd>{{ book.releaseYear }}</dd>
+            </div>
+            <div>
+              <dt>Nombre de pages</dt>
+              <dd>{{ book.numberOfPages }}</dd>
+            </div>
+            <div>
+              <dt>Éditeur</dt>
+              <dd>{{ book.editorName }}</dd>
+            </div>
+            <div>
+              <dt>Note moyenne</dt>
+              <dd v-if="book.averageRating !== null">
+                {{ numberFormat.format(book.averageRating) }}/5 ({{ book.ratingsCount }} notes)
+              </dd>
+              <dd v-else>Aucune note</dd>
+            </div>
+          </dl>
+          <div v-if="canManageBook(book)" class="actions">
+            <RouterLink class="btn-outline" :to="{ name: 'update-book', params: { id } }"
+              >Modifier</RouterLink
+            >
+            <button
+              v-if="!confirmingDelete"
+              class="btn-ghost"
+              type="button"
+              @click="confirmingDelete = true"
+            >
+              Supprimer
+            </button>
+            <div v-else>
+              <p>Supprimer ce livre et ses avis ?</p>
+              <button class="btn-rust" type="button" :disabled="pending" @click="removeBook">
+                Confirmer la suppression
+              </button>
+              <button
+                class="btn-ghost"
+                type="button"
+                :disabled="pending"
+                @click="confirmingDelete = false"
+              >
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div>
-        <span class="genre-pill">{{ book.categorie }}</span>
-        <h1 class="detail-title">{{ book.title }}</h1>
-        <p class="author">{{ book.writerName }} {{ book.writerSurname }}</p>
-        <p class="description">
-          {{ book.summary }}
-        </p>
-        <dl class="meta">
-          <div>
-            <dt>Année de parution</dt>
-            <dd>{{ book.releaseYear }}</dd>
-          </div>
-          <div>
-            <dt>N° de pages</dt>
-            <dd>{{ book.numberOfPages }}</dd>
-          </div>
-          <div>
-            <dt>Éditeur</dt>
-            <dd>{{ book.editorName }}</dd>
-          </div>
-          <div>
-            <dt>Catégorie</dt>
-            <dd>{{ book.categorie }}</dd>
-          </div>
-        </dl>
-      </div>
-    </div>
-    <section>
-      <CommentList />
-      <div class="comment-form">
-        <h3>Laisser un avis</h3>
-        <form>
-          <div>
-            <label class="field-label">Votre note</label
-            ><select class="field-select">
-              <option>5</option>
-              <option>4</option>
-              <option>3</option>
-              <option>2</option>
-              <option>1</option>
-              <option>0</option>
+
+      <section class="comment-form">
+        <h2>Appréciation</h2>
+        <form @submit.prevent="submitRating">
+          <label class="field-label"
+            >Votre note
+            <select v-model="rating" class="field-select" required>
+              <option value="" disabled>Choisir une note</option>
+              <option v-for="score in [0, 1, 2, 3, 4, 5]" :key="score" :value="score">
+                {{ score }}
+              </option>
             </select>
-          </div>
-          <div>
-            <label class="field-label">Votre commentaire</label
-            ><textarea
+          </label>
+          <button class="btn-rust" type="submit" :disabled="pending">Enregistrer la note</button>
+        </form>
+      </section>
+
+      <section class="comment-form">
+        <h2>Commentaires</h2>
+        <p v-if="book.comments.length === 0">Aucun commentaire.</p>
+        <article v-for="item in book.comments" :key="item.id" class="book-comment">
+          <RouterLink :to="{ name: 'member', params: { id: item.postedBy.id } }">{{
+            item.postedBy.pseudo
+          }}</RouterLink>
+          ·
+          <time :datetime="item.createdAt">{{ dateFormat.format(new Date(item.createdAt)) }}</time>
+          <p>{{ item.body }}</p>
+        </article>
+        <form @submit.prevent="submitComment">
+          <label class="field-label"
+            >Votre commentaire
+            <textarea
+              v-model.trim="comment"
               class="field-textarea"
               rows="3"
-              placeholder="Partagez votre avis sur ce livre…"
-            ></textarea>
-          </div>
-          <button class="btn-rust">Publier</button>
+              maxlength="2000"
+              required
+            />
+          </label>
+          <button class="btn-rust" type="submit" :disabled="pending || !comment">
+            Publier le commentaire
+          </button>
         </form>
-      </div>
-    </section>
+      </section>
+    </template>
   </main>
 </template>
+
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=Source+Sans+3:wght@300;400;500;600&display=swap');
 

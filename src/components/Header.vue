@@ -1,21 +1,52 @@
 <script setup>
-import { getGenres } from '@/services/GenreService'
-import { onMounted, ref } from 'vue'
-const genres = ref([])
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { user, logout } from '@/services/session'
+
+const router = useRouter()
+const pending = ref(false)
+const error = ref('')
+
+async function signOut() {
+  if (pending.value) return
+  pending.value = true
+  error.value = ''
+  try {
+    await logout()
+    await router.replace({ name: 'home' })
+  } catch {
+    error.value = 'Impossible de se déconnecter. Réessaie.'
+  } finally {
+    pending.value = false
+  }
+}
 </script>
+
 <template>
-  <main class="nav-root">
+  <header class="nav-root">
     <div class="nav-inner">
-      <RouterLink :to="{ name: 'home' }">Bibliothèque</RouterLink>
-      <nav class="nav-links">
+      <RouterLink class="nav-logo" :to="{ name: 'home' }">Bibliothèque</RouterLink>
+      <nav class="nav-links" aria-label="Navigation principale">
         <RouterLink :to="{ name: 'home' }">Accueil</RouterLink>
         <RouterLink :to="{ name: 'books' }">Catalogue</RouterLink>
-        <RouterLink :to="{ name: 'myBooks' }">Mes livres</RouterLink>
-        <RouterLink :to="{ name: 'login' }">Se connecter</RouterLink>
+        <template v-if="user">
+          <RouterLink :to="{ name: 'myBooks' }">{{
+            user.role === 'admin' ? 'Gérer les livres' : 'Mes livres'
+          }}</RouterLink>
+          <RouterLink :to="{ name: 'member', params: { id: user.id } }">{{
+            user.pseudo || 'Mon profil'
+          }}</RouterLink>
+          <button class="nav-auth-btn" type="button" :disabled="pending" @click="signOut">
+            Se déconnecter
+          </button>
+        </template>
+        <RouterLink v-else :to="{ name: 'login' }">Se connecter</RouterLink>
       </nav>
     </div>
-  </main>
+    <p v-if="error" role="alert">{{ error }}</p>
+  </header>
 </template>
+
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=Source+Sans+3:wght@300;400;500;600&display=swap');
 

@@ -1,34 +1,20 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { getBooks } from '@/services/BookService'
-import { getRatings } from '@/services/RatingService'
-import { getGenres } from '@/services/GenreService'
+import { onMounted, ref } from 'vue'
+import { listBooks } from '@/services/CatalogueService'
+import { user } from '@/services/session'
 
-const books = ref([])
-const genres = ref([])
-const ratings = ref([])
-
-const latestBooks = computed(() => {
-  return books.value.slice(-5).reverse()
-})
-
-const avgRatings = (id) => {
-  const bookRatings = ratings.value.filter((r) => r.bookId === id)
-  if (bookRatings.length === 0) return null
-  const totalRating = bookRatings.reduce((sum, r) => sum + r.rating, 0)
-  return (totalRating / bookRatings.length).toFixed(1)
-}
+const latestBooks = ref([])
+const loading = ref(true)
+const error = ref('')
 
 onMounted(async () => {
-  const responseGenre = await getGenres()
-  console.log(responseGenre)
-  genres.value = responseGenre.data
-  const responseRating = await getRatings()
-  console.log(responseRating)
-  ratings.value = responseRating.data
-  const responseBooks = await getBooks()
-  console.log(responseBooks)
-  books.value = responseBooks.data
+  try {
+    latestBooks.value = await listBooks({ limit: 5 })
+  } catch {
+    error.value = 'Impossible de charger les derniers ouvrages.'
+  } finally {
+    loading.value = false
+  }
 })
 </script>
 
@@ -42,26 +28,10 @@ onMounted(async () => {
         les avis de la communauté et laissez vos propres commentaires.
       </p>
       <div class="actions">
-        <button class="btn-primary">
-          <RouterLink :to="{ name: 'books' }">Explorer le catalogue</RouterLink>
-        </button>
-        <button class="btn-outline">
-          <RouterLink :to="{ name: 'add-book' }">Ajouter un livre</RouterLink>
-        </button>
-      </div>
-    </section>
-    <section class="stats">
-      <div>
-        <strong>{{ books.length }}</strong
-        ><span>Ouvrages</span>
-      </div>
-      <div>
-        <strong>{{ genres.length }}</strong
-        ><span>Genres</span>
-      </div>
-      <div>
-        <strong>{{ ratings.length }}</strong
-        ><span>Commentaires</span>
+        <RouterLink class="btn-primary" :to="{ name: 'books' }">Explorer le catalogue</RouterLink>
+        <RouterLink v-if="user" class="btn-outline" :to="{ name: 'add-book' }"
+          >Ajouter un livre</RouterLink
+        >
       </div>
     </section>
     <section>
@@ -69,20 +39,27 @@ onMounted(async () => {
         <h2>Derniers ajouts</h2>
         <RouterLink :to="{ name: 'books' }">Voir tout</RouterLink>
       </div>
-      <a class="book-card" v-for="book in latestBooks" :key="book.id"
-        ><div class="book-card-cover">
+      <p v-if="loading" role="status">Chargement des derniers ouvrages…</p>
+      <p v-else-if="error" role="alert">{{ error }}</p>
+      <p v-else-if="latestBooks.length === 0">Aucun ouvrage pour le moment.</p>
+      <article v-for="book in latestBooks" :key="book.id" class="book-card">
+        <div class="book-card-cover">
           <img :src="book.coverImage" :alt="book.title" />
         </div>
         <div>
-          <h3 class="book-card-title">{{ book.title }}</h3>
+          <h3 class="book-card-title">
+            <RouterLink v-if="user" :to="{ name: 'book-detail', params: { id: book.id } }">{{
+              book.title
+            }}</RouterLink>
+            <span v-else>{{ book.title }}</span>
+          </h3>
           <p class="book-card-author">{{ book.writerName }} {{ book.writerSurname }}</p>
           <p class="book-card-excerpt">{{ book.summary }}</p>
           <div class="book-card-meta">
-            <span class="genre-pill">{{ book.categorie }}</span
-            ><span class="rating" v-if="avgRatings(book.id)">★ {{ avgRatings(book.id) }}/5</span>
+            <span class="genre-pill">{{ book.genre.name }}</span>
           </div>
         </div>
-      </a>
+      </article>
     </section>
   </main>
 </template>

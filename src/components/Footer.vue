@@ -1,12 +1,17 @@
 <script setup></script>
 <template>
-  <main class="site-footer">
+  <footer class="site-footer">
     <div class="site-footer-inner">
       <p>Bibliothèque — partagez ce qui vous a marqué</p>
       <p>Créateur: Arnaud, Kentin, Sarangan</p>
+      <p>
+        <a href="https://github.com/Qu4nd1/PassionLecture_Frontend/issues"
+          >Contacter l’équipe sur GitHub</a
+        >
+      </p>
       <p>© 2026</p>
     </div>
-  </main>
+  </footer>
 </template>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=Source+Sans+3:wght@300;400;500;600&display=swap');

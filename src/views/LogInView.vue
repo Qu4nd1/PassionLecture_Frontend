@@ -1,37 +1,111 @@
 <script setup>
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { apiError } from '@/services/http'
+import { login, signUp } from '@/services/session'
+
+const props = defineProps({ signingUp: Boolean })
+const route = useRoute()
+const router = useRouter()
+const email = ref('')
+const password = ref('')
+const pseudo = ref('')
+const passwordConfirmation = ref('')
+const pending = ref(false)
+const error = ref('')
+
+async function submit() {
+  pending.value = true
+  error.value = ''
+  try {
+    const credentials = { email: email.value, password: password.value }
+    if (props.signingUp) {
+      await signUp({
+        ...credentials,
+        pseudo: pseudo.value,
+        passwordConfirmation: passwordConfirmation.value,
+      })
+    } else {
+      await login(credentials)
+    }
+
+    const redirect = route.query.redirect
+    const target =
+      typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+        ? router.resolve(redirect)
+        : null
+    await router.replace(target?.meta.requiresAuth ? target.fullPath : { name: 'myBooks' })
+  } catch (failure) {
+    error.value = apiError(failure, 'Impossible de terminer cette demande.')
+  } finally {
+    pending.value = false
+  }
+}
 </script>
+
 <template>
-  <!doctype html>
-  <html lang="fr">
-    <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>Connexion - Bibliothèque</title>
-    </head>
-    <body>
-      <main class="auth-page">
-        <div class="auth-card">
-          <p class="logo">Bibliothèque</p>
-          <p class="tagline">partagez ce qui vous a marqué</p>
-          <form>
-            <div>
-              <label class="field-label">Adresse e-mail</label
-              ><input type="email" class="field-input" required />
-            </div>
-            <div>
-              <label class="field-label">Mot de passe</label
-              ><input type="password" class="field-input" required />
-            </div>
-            <button class="btn-rust" type="submit">Se connecter</button>
-          </form>
-          <p style="text-align: center; margin-top: 1rem; color: var(--color-dust)">
-            Pas encore de compte ? <RouterLink :to="{ name: 'sign-in' }">S'inscrire</RouterLink>
-          </p>
-        </div>
-      </main>
-    </body>
-  </html>
+  <main class="auth-page">
+    <div class="auth-card">
+      <h1 class="logo">{{ signingUp ? 'Créer un compte' : 'Connexion' }}</h1>
+      <form @submit.prevent="submit">
+        <label v-if="signingUp" class="field-label">
+          Pseudo
+          <input
+            v-model.trim="pseudo"
+            class="field-input"
+            autocomplete="username"
+            minlength="2"
+            maxlength="80"
+            required
+          />
+        </label>
+        <label class="field-label">
+          Adresse e-mail
+          <input
+            v-model.trim="email"
+            class="field-input"
+            type="email"
+            autocomplete="email"
+            maxlength="254"
+            required
+          />
+        </label>
+        <label class="field-label">
+          Mot de passe
+          <input
+            v-model="password"
+            class="field-input"
+            type="password"
+            :autocomplete="signingUp ? 'new-password' : 'current-password'"
+            :minlength="signingUp ? 8 : undefined"
+            :maxlength="signingUp ? 32 : undefined"
+            required
+          />
+        </label>
+        <label v-if="signingUp" class="field-label">
+          Confirmer le mot de passe
+          <input
+            v-model="passwordConfirmation"
+            class="field-input"
+            type="password"
+            autocomplete="new-password"
+            required
+          />
+        </label>
+        <p v-if="error" role="alert">{{ error }}</p>
+        <button class="btn-rust" type="submit" :disabled="pending">
+          {{ signingUp ? 'Créer mon compte' : 'Se connecter' }}
+        </button>
+      </form>
+      <p>
+        <RouterLink :to="{ name: signingUp ? 'login' : 'sign-in', query: route.query }">
+          {{ signingUp ? 'Déjà un compte ? Se connecter' : 'Pas encore de compte ? S’inscrire' }}
+        </RouterLink>
+      </p>
+    </div>
+  </main>
 </template>
+
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=Source+Sans+3:wght@300;400;500;600&display=swap');
 

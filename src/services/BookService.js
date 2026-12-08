@@ -1,65 +1,22 @@
-import axios from 'axios'
+import { api } from './http'
 
-const apiClient = axios.create({
-  // baseURL: 'https://my-json-server.typicode.com/GregLeBarbar/passion-lecture-json-server/',
-  baseURL: 'http://localhost:3000',
-  headers: {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  },
-})
+const authenticated = { requiresSession: true }
 
-const mandatoryFields = [
-  'userId',
-  'title',
-  'categorie',
-  'numberOfPages',
-  'extract',
-  'summary',
-  'writerName',
-  'writerSurname',
-  'editorName',
-  'releaseYear',
-  'coverImage',
-]
-
-// Utilisation de la syntaxe "const nomFonction = (params) => { ... }"
-export const getBooks = () => {
-  return apiClient.get('/booksBackend')
-}
-export const getMyBooks = () => {
-  return apiClient.get('/booksBackend')
+export async function getBook(id) {
+  const { data } = await api.get('/books/' + id, authenticated)
+  return data.data
 }
 
-export const getBook = (id) => {
-  return apiClient.get(`/booksBackend/${id}`)
-}
-export const deleteMyBook = (id) => {
-  return apiClient.delete(`/booksBackend/${id}`)
+export async function addBook(book) {
+  const { data } = await api.post('/books', book, authenticated)
+  return data.data
 }
 
-// //fonction de validation des données des livres avant envoi
-// export const isBookDataValid = (bookData) => {
-//   return mandatoryFields.every((field) => {
-//     const value = bookData[field]
-//     if (value === undefined || value === null) {
-//       return false
-//     }
-//     if (String(value).trim() === '') {
-//       return false
-//     }
-//     return true
-//   })
-// }
-
-//fonction de update des informations du livre
-export const updateBook = (id, bookData) => {
-  // if (!isBookDataValid(bookData)) {
-  //   throw new Error('Tous les champs doivent être renseignés')
-  // }
-  return apiClient.put(`/booksBackend/${id}`, bookData)
+export async function updateBook(id, book) {
+  const { data } = await api.put('/books/' + id, book, authenticated)
+  return data.data
 }
 
-export const addBook = (book) => {
-  return apiClient.post('/booksBackend/', book)
+export function deleteBook(id) {
+  return api.delete('/books/' + id, authenticated)
 }
